@@ -103,3 +103,16 @@ def test_fields_round_trip(r, stream, con):
     assert row[1] is None and row[2] == "/pricing" and row[3] == "1"
     row2 = con.execute("SELECT value, props FROM events WHERE event_id = ?", [e2["event_id"]]).fetchone()
     assert row2 == (3.5, None)
+
+
+def test_redis_hll_tracks_uniques_and_ignores_replays(r, stream, con):
+    from eventsvc.writer import hll_key
+    events = [make_event(user=f"u{i % 3000}", minutes_ago=0) for i in range(9000)]
+    for e in events:
+        e["ts"] = "2026-09-30T12:00:30+00:00"
+    push(r, stream, events)
+    push(r, stream, events[:2000])                 # replayed duplicates must not inflate the sketch
+    w = BatchWriter(r, con, stream=stream, group="g", batch_size=1000, flush_ms=50)
+    drain(w)
+    est = r.pfcount(hll_key("web", "202609301200"))
+    assert abs(est - 3000) / 3000 < 0.03

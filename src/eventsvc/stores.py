@@ -43,6 +43,7 @@ def duck(path: str | None = None, read_only: bool = False) -> duckdb.DuckDBPyCon
     path = path or settings.duckdb_path
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     con = duckdb.connect(path, read_only=read_only)
+    con.execute("SET TimeZone = 'UTC'")          # bucket keys and date math must not depend on the host TZ
     if not read_only:
         con.execute(DUCK_SCHEMA)
     return con

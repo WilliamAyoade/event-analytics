@@ -1,27 +1,57 @@
 [
   {
     "cardinality": 100,
-    "mean_abs_rel_error": 0.06,
-    "max_abs_rel_error": 0.13
+    "duckdb": {
+      "mean_abs_rel_error": 0.06,
+      "max_abs_rel_error": 0.13
+    },
+    "redis": {
+      "mean_abs_rel_error": 0.006,
+      "max_abs_rel_error": 0.02
+    }
   },
   {
     "cardinality": 1000,
-    "mean_abs_rel_error": 0.1085,
-    "max_abs_rel_error": 0.267
+    "duckdb": {
+      "mean_abs_rel_error": 0.1085,
+      "max_abs_rel_error": 0.267
+    },
+    "redis": {
+      "mean_abs_rel_error": 0.0034,
+      "max_abs_rel_error": 0.009
+    }
   },
   {
     "cardinality": 10000,
-    "mean_abs_rel_error": 0.06198314831483148,
-    "max_abs_rel_error": 0.18971897189718973
+    "duckdb": {
+      "mean_abs_rel_error": 0.06201377468235262,
+      "max_abs_rel_error": 0.1898
+    },
+    "redis": {
+      "mean_abs_rel_error": 0.006410674114021324,
+      "max_abs_rel_error": 0.014602920584116823
+    }
   },
   {
     "cardinality": 100000,
-    "mean_abs_rel_error": 0.09845277767381372,
-    "max_abs_rel_error": 0.23035642368103101
+    "duckdb": {
+      "mean_abs_rel_error": 0.09240630673827742,
+      "max_abs_rel_error": 0.23020916204267833
+    },
+    "redis": {
+      "mean_abs_rel_error": 0.005761026090678414,
+      "max_abs_rel_error": 0.00971587362316506
+    }
   },
   {
     "cardinality": 1000000,
-    "mean_abs_rel_error": 0.06545239363238756,
-    "max_abs_rel_error": 0.2084035102378582
+    "duckdb": {
+      "mean_abs_rel_error": 0.060760685718344545,
+      "max_abs_rel_error": 0.20184831121863897
+    },
+    "redis": {
+      "mean_abs_rel_error": 0.005409233084389622,
+      "max_abs_rel_error": 0.011206938213333548
+    }
   }
 ]

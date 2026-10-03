@@ -1,5 +1,6 @@
 """Writer throughput vs batch size: preload the stream, time a full drain into DuckDB."""
 import json
+import os
 import statistics
 import sys
 import tempfile
@@ -14,7 +15,8 @@ from eventsvc.writer import BatchWriter  # noqa: E402
 
 N = 100_000
 r = redis.Redis.from_url("redis://localhost:6379/14", decode_responses=True)
-df = synth(N)
+SPREAD_H = float(os.getenv("SPREAD_HOURS", "24"))
+df = synth(N, hours=SPREAD_H)
 df["ts"] = df["ts"].map(lambda t: t.isoformat())
 payloads = [json.dumps(rec) for rec in df.to_dict("records")]
 
@@ -46,4 +48,4 @@ for bs in [100, 500, 1000, 2000, 5000, 10000]:
     row = {"batch_size": bs, "events_per_s_mean": statistics.mean(rates), "events_per_s_std": statistics.stdev(rates)}
     out.append(row)
     print(f"batch {bs:>6}: {row['events_per_s_mean']:>10,.0f} ± {row['events_per_s_std']:,.0f} events/s", flush=True)
-save("writer_sweep.json", out)
+save(f"writer_sweep_spread{SPREAD_H:g}h.json", out)  # renamed per version in results/

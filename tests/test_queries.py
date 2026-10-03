@@ -36,7 +36,7 @@ def test_top(client):
 def test_uniques_reports_exact_and_error(client):
     # DuckDB's HyperLogLog is coarse at small cardinalities (see bench/hll_error.py); the API
     # reports the error alongside the estimate so callers can ask for exact when it matters.
-    u = client.get("/v1/query/uniques?exact=true").json()
+    u = client.get("/v1/query/uniques?exact=true&method=duckdb_hll").json()
     assert u["exact_unique_users"] == 250
     assert u["relative_error"] == pytest.approx((u["approx_unique_users"] - 250) / 250)
 

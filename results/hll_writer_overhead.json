@@ -1,0 +1,19 @@
+{
+  "data": "100k events, timestamps within 3 minutes, 5 runs",
+  "without_hll_batch2000": {
+    "mean": 57794.043726843265,
+    "std": 1367.4602495672846
+  },
+  "with_redis_hll_batch2000": {
+    "mean": 46449.165501494565,
+    "std": 768.3234713400577
+  },
+  "without_hll_batch10000": {
+    "mean": 77740.10458626751,
+    "std": 954.0504996215752
+  },
+  "with_redis_hll_batch10000": {
+    "mean": 67174.65023570786,
+    "std": 2164.2276268492324
+  }
+}

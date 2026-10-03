@@ -15,6 +15,11 @@ import redis
 from .config import settings
 
 log = logging.getLogger("writer")
+HLL_TTL_S = 7 * 24 * 3600
+
+
+def hll_key(source: str, minute: str) -> str:
+    return f"hll:{source}:{minute}"
 
 
 def ensure_group(r: redis.Redis, stream: str, group: str) -> None:
@@ -78,27 +83,40 @@ class BatchWriter:
     def write(self, entries: list[tuple[str, dict]]) -> int:
         if not entries:
             return 0
-        # Hand DuckDB the raw JSON strings and let it parse them in bulk (vectorised C++),
-        # instead of json.loads + building Python tuples per event (v1: ~44k events/s at batch 2000).
+        # Hand DuckDB the raw JSON strings and parse them once, in bulk, into a staging table that both
+        # the insert and the HyperLogLog update read from (v1 parsed per event in Python: ~44k events/s).
         df = pd.DataFrame({"e": [f["e"] for _, f in entries], "accepted_ms": [int(f["at"]) for _, f in entries]})
         with self.lock:
-            before = self.con.execute("SELECT count(*) FROM events").fetchone()[0]
             self.con.execute("BEGIN")
             self.con.execute("""
-                INSERT OR IGNORE INTO events
-                SELECT CAST(j->>'event_id' AS UUID), j->>'source', j->>'type', CAST(j->>'ts' AS TIMESTAMPTZ),
-                       j->>'user_id', CAST(j->>'value' AS DOUBLE),
-                       NULLIF(j->'props', 'null'::JSON),
-                       make_timestamptz(accepted_ms * 1000), now()
+                CREATE OR REPLACE TEMP TABLE staged AS
+                SELECT CAST(j->>'event_id' AS UUID) AS event_id, j->>'source' AS source, j->>'type' AS type,
+                       CAST(j->>'ts' AS TIMESTAMPTZ) AS ts, j->>'user_id' AS user_id, CAST(j->>'value' AS DOUBLE) AS value,
+                       NULLIF(j->'props', 'null'::JSON) AS props,
+                       make_timestamptz(accepted_ms * 1000) AS accepted_at, now() AS ingested_at
                 FROM (SELECT CAST(e AS JSON) j, accepted_ms FROM df)""")
+            inserted = self.con.execute("INSERT OR IGNORE INTO events SELECT * FROM staged").fetchone()[0]
+            groups = self.con.execute(
+                "SELECT source, strftime(timezone('UTC', time_bucket(INTERVAL '1 minute', ts)), '%Y%m%d%H%M'), "
+                "list(DISTINCT user_id) FROM staged GROUP BY ALL").fetchall()
             self.con.execute("COMMIT")
-            inserted = self.con.execute("SELECT count(*) FROM events").fetchone()[0] - before
-        # Ack only after commit. A crash between COMMIT and XACK replays the batch; INSERT OR IGNORE absorbs it.
+        self._update_hll(groups)
+        # Ack only after commit. A crash between COMMIT and XACK replays the batch; INSERT OR IGNORE absorbs it,
+        # and PFADD is idempotent, so the sketches are not inflated either.
         self.r.xack(self.stream, self.group, *[i for i, _ in entries])
         self.r.xdel(self.stream, *[i for i, _ in entries])
         self.rows_written += inserted
         self.batches += 1
         return inserted
+
+    def _update_hll(self, groups: list[tuple[str, str, list[str]]]) -> None:
+        """Per-source, per-minute Redis HyperLogLogs of user_id (0.81% std error vs DuckDB's coarser sketch)."""
+        p = self.r.pipeline(transaction=False)
+        for source, minute, users in groups:
+            key = hll_key(source, minute)
+            p.pfadd(key, *users)
+            p.expire(key, HLL_TTL_S)
+        p.execute()
 
     def run(self) -> None:
         recovered = self._recover()

@@ -3,6 +3,7 @@ and serves aggregate queries. DuckDB allows a single writing process, so the wri
 the query API live together here while ingest stays stateless and horizontally scalable.
 """
 import threading
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -12,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .stores import duck, redis_client
-from .writer import BatchWriter
+from .writer import BatchWriter, hll_key
 
 state: dict = {}
 
@@ -73,13 +74,38 @@ def top(dim: Literal["type", "source"] = "type", k: int = Query(10, ge=1, le=100
     return [{dim: d, "count": c} for d, c in rows]
 
 
+def redis_hll_uniques(source: str | None, s: datetime, e: datetime) -> int:
+    """Merge the per-minute HyperLogLogs covering [s, e). Minute granularity: partial edge minutes count whole."""
+    r = state["writer"].r
+    sources = [source] if source else [x for (x,) in q("SELECT DISTINCT source FROM events", [])]
+    minute, keys = s.replace(second=0, microsecond=0), []
+    while minute < e:
+        keys += [hll_key(src, minute.strftime("%Y%m%d%H%M")) for src in sources]
+        minute += timedelta(minutes=1)
+    if not keys:
+        return 0
+    if len(keys) <= 5000:                          # PFCOUNT over many keys returns the merged cardinality
+        return r.pfcount(*keys)
+    tmp = f"hll:tmp:{uuid.uuid4().hex}"            # very wide windows: merge in chunks into a temp key
+    for i in range(0, len(keys), 5000):
+        r.pfmerge(tmp, tmp, *keys[i:i + 5000])
+    total = r.pfcount(tmp)
+    r.delete(tmp)
+    return total
+
+
 @app.get("/v1/query/uniques")
 def uniques(source: str | None = None, type: str | None = None, exact: bool = False,
+            method: Literal["redis_hll", "duckdb_hll"] = "redis_hll",
             start: datetime | None = None, end: datetime | None = None):
     s, e = window(start, end)
     f, p = filters(source, type)
-    approx = q(f"SELECT approx_count_distinct(user_id) FROM events WHERE ts >= ? AND ts < ?{f}", [s, e, *p])[0][0]
-    out = {"approx_unique_users": approx}
+    if method == "redis_hll" and type is None:
+        approx = redis_hll_uniques(source, s, e)
+    else:                                          # per-type sketches are not kept; fall back to DuckDB
+        method = "duckdb_hll"
+        approx = q(f"SELECT approx_count_distinct(user_id) FROM events WHERE ts >= ? AND ts < ?{f}", [s, e, *p])[0][0]
+    out = {"approx_unique_users": approx, "method": method}
     if exact:
         ex = q(f"SELECT count(DISTINCT user_id) FROM events WHERE ts >= ? AND ts < ?{f}", [s, e, *p])[0][0]
         out.update(exact_unique_users=ex, relative_error=(approx - ex) / ex if ex else 0.0)
