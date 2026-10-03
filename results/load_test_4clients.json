@@ -1,0 +1,18 @@
+{
+  "clients": 4,
+  "batch": 500,
+  "duration_s": 20.04,
+  "accepted": 632500,
+  "stored": 632500,
+  "stored_distinct": 632500,
+  "ingest_events_per_s": 31555.293735730727,
+  "request_latency_ms": {
+    "p50": 61.369854000076884,
+    "p99": 95.40140099989003
+  },
+  "accept_to_queryable_ms": {
+    "p50": 47.0,
+    "p95": 94.0999999998603,
+    "p99": 250.0
+  }
+}
