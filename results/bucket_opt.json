@@ -1,0 +1,21 @@
+{
+  "rows": 2000000,
+  "query": "per-minute counts over 24h, DuckDB",
+  "runs": 5,
+  "date_trunc_ms": {
+    "mean": 487.2,
+    "std": 28.6,
+    "buckets": 1440
+  },
+  "time_bucket_ms": {
+    "mean": 123.9,
+    "std": 12.7,
+    "buckets": 1440
+  },
+  "epoch_integer_math_ms": {
+    "mean": 54.8,
+    "std": 6.5,
+    "buckets": 1441,
+    "note": "rejected: off-by-one bucket at window edge"
+  }
+}

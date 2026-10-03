@@ -58,7 +58,8 @@ def counts(bucket: Literal["minute", "hour"] = "minute", source: str | None = No
            type: str | None = None, start: datetime | None = None, end: datetime | None = None):
     s, e = window(start, end)
     f, p = filters(source, type)
-    rows = q(f"SELECT date_trunc('{bucket}', ts) b, count(*) FROM events "
+    # time_bucket avoids the ICU calendar path date_trunc takes on TIMESTAMPTZ (~4x faster, results/bucket_opt.json)
+    rows = q(f"SELECT time_bucket(INTERVAL '1 {bucket}', ts) b, count(*) FROM events "
              f"WHERE ts >= ? AND ts < ?{f} GROUP BY b ORDER BY b", [s, e, *p])
     return [{"bucket": b.isoformat(), "count": c} for b, c in rows]
 
