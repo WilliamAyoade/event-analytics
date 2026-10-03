@@ -2,7 +2,7 @@
 name = "eventsvc"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["fastapi", "uvicorn", "pydantic>=2", "redis>=5", "duckdb>=1.0", "psycopg[binary]>=3", "pandas", "pytz", "httpx"]
+dependencies = ["fastapi", "uvicorn", "pydantic>=2", "redis[hiredis]>=5", "duckdb>=1.0", "psycopg[binary]>=3", "pandas", "pytz", "httpx"]
 
 [project.optional-dependencies]
 dev = ["pytest", "matplotlib"]
