@@ -87,3 +87,19 @@ def test_sigkill_mid_stream_loses_nothing(r, stream, tmp_path):
     stored = [str(x[0]) for x in c.execute("SELECT event_id FROM events").fetchall()]
     assert len(stored) == len(set(stored))                       # exactly once
     assert set(stored) == {str(e["event_id"]) for e in events}   # nothing lost
+
+
+def test_fields_round_trip(r, stream, con):
+    e = make_event(value=None)
+    e["ts"] = "2026-09-30T08:15:00-07:00"            # non-UTC offset must be normalised
+    e["props"] = {"page": "/pricing", "nested": {"ab": [1, 2]}}
+    e2 = make_event(value=3.5)                        # no props key at all
+    push(r, stream, [e, e2])
+    w = BatchWriter(r, con, stream=stream, group="g", batch_size=10, flush_ms=50)
+    drain(w)
+    row = con.execute("SELECT epoch(ts), value, props->>'$.page', props->'$.nested.ab'->>0 "
+                      "FROM events WHERE event_id = ?", [e["event_id"]]).fetchone()
+    assert row[0] == 1790781300                       # 2026-09-30T15:15:00Z
+    assert row[1] is None and row[2] == "/pricing" and row[3] == "1"
+    row2 = con.execute("SELECT value, props FROM events WHERE event_id = ?", [e2["event_id"]]).fetchone()
+    assert row2 == (3.5, None)

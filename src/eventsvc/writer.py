@@ -4,11 +4,9 @@ Delivery is at-least-once: entries are XACKed only after the batch they belong t
 committed. Writes are idempotent (`INSERT OR IGNORE` on the event_id primary key), so a
 replay after a crash, or a client retrying a batch, never produces duplicate rows.
 """
-import json
 import logging
 import threading
 import time
-from datetime import datetime, timezone
 
 import duckdb
 import pandas as pd
@@ -17,7 +15,6 @@ import redis
 from .config import settings
 
 log = logging.getLogger("writer")
-COLUMNS = ["event_id", "source", "type", "ts", "user_id", "value", "props", "accepted_at", "ingested_at"]
 
 
 def ensure_group(r: redis.Redis, stream: str, group: str) -> None:
@@ -81,21 +78,19 @@ class BatchWriter:
     def write(self, entries: list[tuple[str, dict]]) -> int:
         if not entries:
             return 0
-        now = datetime.now(timezone.utc)
-        rows = []
-        for _, fields in entries:
-            e = json.loads(fields["e"])
-            rows.append((e["event_id"], e["source"], e["type"], e["ts"], e["user_id"], e.get("value"),
-                         json.dumps(e["props"]) if e.get("props") is not None else None,
-                         datetime.fromtimestamp(int(fields["at"]) / 1000, timezone.utc), now))
-        df = pd.DataFrame(rows, columns=COLUMNS)
-        df["ts"] = pd.to_datetime(df["ts"], utc=True, format="ISO8601")
+        # Hand DuckDB the raw JSON strings and let it parse them in bulk (vectorised C++),
+        # instead of json.loads + building Python tuples per event (v1: ~44k events/s at batch 2000).
+        df = pd.DataFrame({"e": [f["e"] for _, f in entries], "accepted_ms": [int(f["at"]) for _, f in entries]})
         with self.lock:
             before = self.con.execute("SELECT count(*) FROM events").fetchone()[0]
             self.con.execute("BEGIN")
-            self.con.execute(
-                "INSERT OR IGNORE INTO events SELECT CAST(event_id AS UUID), source, type, ts, user_id, "
-                "value, CAST(props AS JSON), accepted_at, ingested_at FROM df")
+            self.con.execute("""
+                INSERT OR IGNORE INTO events
+                SELECT CAST(j->>'event_id' AS UUID), j->>'source', j->>'type', CAST(j->>'ts' AS TIMESTAMPTZ),
+                       j->>'user_id', CAST(j->>'value' AS DOUBLE),
+                       NULLIF(j->'props', 'null'::JSON),
+                       make_timestamptz(accepted_ms * 1000), now()
+                FROM (SELECT CAST(e AS JSON) j, accepted_ms FROM df)""")
             self.con.execute("COMMIT")
             inserted = self.con.execute("SELECT count(*) FROM events").fetchone()[0] - before
         # Ack only after commit. A crash between COMMIT and XACK replays the batch; INSERT OR IGNORE absorbs it.

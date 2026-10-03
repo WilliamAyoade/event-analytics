@@ -10,7 +10,6 @@ from conftest import make_event
 @pytest.fixture
 def client(monkeypatch, con):
     from eventsvc import analytics
-    from eventsvc.writer import COLUMNS  # noqa: F401
     analytics.state["con"] = con
     rows = []
     for i in range(1000):
