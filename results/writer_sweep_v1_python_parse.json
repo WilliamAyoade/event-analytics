@@ -1,0 +1,32 @@
+[
+  {
+    "batch_size": 100,
+    "events_per_s_mean": 9919.93796200714,
+    "events_per_s_std": 139.70376432863605
+  },
+  {
+    "batch_size": 500,
+    "events_per_s_mean": 29081.377808690115,
+    "events_per_s_std": 1174.8008812113105
+  },
+  {
+    "batch_size": 1000,
+    "events_per_s_mean": 36846.41629269402,
+    "events_per_s_std": 990.6664272971645
+  },
+  {
+    "batch_size": 2000,
+    "events_per_s_mean": 43771.9676832133,
+    "events_per_s_std": 1660.4282152138796
+  },
+  {
+    "batch_size": 5000,
+    "events_per_s_mean": 48312.128517032,
+    "events_per_s_std": 1457.2889118807939
+  },
+  {
+    "batch_size": 10000,
+    "events_per_s_mean": 52110.33895201096,
+    "events_per_s_std": 1357.6044313009688
+  }
+]
