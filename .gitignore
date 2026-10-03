@@ -1,0 +1,6 @@
+.devdata/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+dashboard/node_modules/
