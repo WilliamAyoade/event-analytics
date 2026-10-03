@@ -89,12 +89,13 @@ Keeping the Redis sketches costs 14-20% of writer throughput
 
 | clients | accepted events/s | request p50 / p99 | accept → queryable p50 / p99 | stored = accepted |
 |---|---|---|---|---|
-| 4 | 31,555 | 61 / 95 ms | 47 / 250 ms | 632,500 / 632,500 |
-| 32 | 44,253 | 340 / 756 ms | 1.8 / 4.1 s | 894,000 / 894,000 |
+| 4 | 25,715 | 76 / 132 ms | 43 / 244 ms | 515,500 / 515,500 |
+| 32 | 40,222 | 403 / 919 ms | 4.9 / 8.1 s | 813,000 / 813,000 |
 
 At 32 clients the single writer falls behind ingest and the stream absorbs the difference, so latency to
-queryable grows while nothing is lost. Before the hiredis change the same run sat at
-6.2 s p50.
+queryable grows while nothing is lost. The writer is the bottleneck at that load: before the hiredis change
+the same run sat at 6.2 s p50, after it 1.8 s, and adding the HyperLogLog step moved it back to
+4.9 s (`results/load_test_v1_saturated.json` and this table are both kept). Sharding the writer is the next step.
 
 ## Limitations
 

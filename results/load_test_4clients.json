@@ -1,18 +1,18 @@
 {
   "clients": 4,
   "batch": 500,
-  "duration_s": 20.04,
-  "accepted": 632500,
-  "stored": 632500,
-  "stored_distinct": 632500,
-  "ingest_events_per_s": 31555.293735730727,
+  "duration_s": 20.05,
+  "accepted": 515500,
+  "stored": 515500,
+  "stored_distinct": 515500,
+  "ingest_events_per_s": 25714.77727890156,
   "request_latency_ms": {
-    "p50": 61.369854000076884,
-    "p99": 95.40140099989003
+    "p50": 75.62589600001957,
+    "p99": 131.65460199979861
   },
   "accept_to_queryable_ms": {
-    "p50": 47.0,
-    "p95": 94.0999999998603,
-    "p99": 250.0
+    "p50": 43.0,
+    "p95": 146.0,
+    "p99": 244.0
   }
 }
